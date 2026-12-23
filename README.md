@@ -56,6 +56,8 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 - Persistent server-side sessions stored in D1; only a SHA-256 session-token hash is stored as the session key.
 - `GET /api/me` for the signed-in Discord profile.
 - `GET /api/guilds` filtered to servers the user owns or can Manage Server / Administrator.
+- Server settings dashboard with server-side permission checks for every read and update.
+- Per-server leveling toggle, XP range, cooldown and command-prefix settings.
 - `POST /auth/logout` to revoke the stored session.
 - Discord Ed25519 interaction signature verification and PING handshake.
 - Discloud Gateway bot scaffold in `bot/` using discord.js v14.
@@ -69,7 +71,6 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 ## Still to build
 
 - Refresh-token rotation and session renewal.
-- Select a server and load its settings.
 - Add tests and deploy the Discloud Gateway service.
 - Level-up announcements and role rewards.
 - Role management, moderation/configuration tools and audit UI.
