@@ -190,6 +190,49 @@ export default {
       return json({ guilds: manageable });
     }
 
+
+    if (url.pathname === "/api/bot/message" && request.method === "POST") {
+      if (!env.BOT_API_SECRET || request.headers.get("Authorization") !== `Bearer ${env.BOT_API_SECRET}`) {
+        return json({ error: "Unauthorized" }, 401);
+      }
+      let payload: { guildId?: string; userId?: string; username?: string; isBot?: boolean };
+      try { payload = await request.json() as typeof payload; }
+      catch { return json({ error: "Invalid JSON" }, 400); }
+      const { guildId, userId, username } = payload;
+      if (!guildId || !userId || !/^\\d{15,22}$/.test(guildId) || !/^\\d{15,22}$/.test(userId)) {
+        return json({ error: "Valid guildId and userId are required" }, 400);
+      }
+      if (payload.isBot) return json({ awarded: 0, ignored: true });
+      await env.DB.prepare("INSERT INTO guild_settings (guild_id) VALUES (?) ON CONFLICT(guild_id) DO NOTHING").bind(guildId).run();
+      const settings = await env.DB.prepare(
+        "SELECT leveling_enabled, xp_min, xp_max, xp_cooldown_seconds FROM guild_settings WHERE guild_id = ?"
+      ).bind(guildId).first<{leveling_enabled:number;xp_min:number;xp_max:number;xp_cooldown_seconds:number}>();
+      await env.DB.prepare(
+        "INSERT INTO member_xp (guild_id, user_id, message_count) VALUES (?, ?, 1) ON CONFLICT(guild_id,user_id) DO UPDATE SET message_count=message_count+1"
+      ).bind(guildId,userId).run();
+      if (!settings || !settings.leveling_enabled) return json({ awarded: 0, levelUp: false });
+      const current = await env.DB.prepare(
+        "SELECT xp, level, last_xp_at FROM member_xp WHERE guild_id = ? AND user_id = ?"
+      ).bind(guildId,userId).first<{xp:number;level:number;last_xp_at:number|null}>();
+      const now = Math.floor(Date.now()/1000);
+      if (current?.last_xp_at && now-current.last_xp_at < settings.xp_cooldown_seconds) {
+        return json({ awarded: 0, levelUp: false, xp: current.xp, level: current.level });
+      }
+      const min = Math.max(0, Math.min(settings.xp_min, settings.xp_max));
+      const max = Math.max(min, Math.max(settings.xp_min, settings.xp_max));
+      const awarded = Math.floor(Math.random()*(max-min+1))+min;
+      const oldXp = current?.xp ?? 0;
+      const oldLevel = current?.level ?? 0;
+      const newXp = oldXp + awarded;
+      let newLevel = 0;
+      while (newXp >= 100 * newLevel * (newLevel + 1) / 2) newLevel++;
+      newLevel = Math.max(0,newLevel-1);
+      await env.DB.prepare(
+        "UPDATE member_xp SET xp=?, level=?, last_xp_at=? WHERE guild_id=? AND user_id=?"
+      ).bind(newXp,newLevel,now,guildId,userId).run();
+      return json({ awarded, xp: newXp, level: newLevel, levelUp: newLevel>oldLevel, previousLevel: oldLevel });
+    }
+
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     return env.ASSETS.fetch(request);
   }
