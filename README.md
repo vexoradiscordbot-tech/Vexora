@@ -54,6 +54,7 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 - Discord OAuth authorization-code exchange.
 - OAuth state validation with secure HttpOnly cookie.
 - Persistent server-side sessions stored in D1; only a SHA-256 session-token hash is stored as the session key.
+- Automatic Discord OAuth access-token refresh with rotated refresh-token persistence.
 - `GET /api/me` for the signed-in Discord profile.
 - `GET /api/guilds` filtered to servers the user owns or can Manage Server / Administrator.
 - Server settings dashboard with server-side permission checks for every read and update.
@@ -70,7 +71,6 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 
 ## Still to build
 
-- Refresh-token rotation and session renewal.
 - Add tests and deploy the Discloud Gateway service.
 - Role rewards and automatic role assignment.
 - Role management, moderation/configuration tools and audit UI.
