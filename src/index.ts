@@ -1,16 +1,111 @@
 import { handleDiscordInteraction, verifyDiscordRequest } from "./discord";
-import type { Env } from "./types";
+import type { DiscordGuild, DiscordUser, Env } from "./types";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Signature-Ed25519, X-Signature-Timestamp"
-};
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+const COOKIE_BASE = "Path=/; HttpOnly; Secure; SameSite=Lax";
 
-function response(data: unknown, status = 200): Response {
+function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders }
+    headers: { "Content-Type": "application/json", ...headers }
+  });
+}
+
+function cookieValue(request: Request, name: string): string | null {
+  const raw = request.headers.get("Cookie") ?? "";
+  const found = raw.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return found ? decodeURIComponent(found[1]) : null;
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function createSession(env: Env, userId: string, accessToken: string, refreshToken: string, expiresIn: number): Promise<string> {
+  const token = `${crypto.randomUUID()}.${crypto.randomUUID()}`;
+  const tokenHash = await sha256(token);
+  const expiresAt = Math.floor(Date.now() / 1000) + Math.min(expiresIn, SESSION_TTL_SECONDS);
+  await env.DB.prepare(
+    "INSERT INTO sessions (token_hash, user_id, access_token, refresh_token, expires_at) VALUES (?, ?, ?, ?, ?)"
+  ).bind(tokenHash, userId, accessToken, refreshToken, expiresAt).run();
+  return token;
+}
+
+async function currentSession(request: Request, env: Env) {
+  const token = cookieValue(request, "vexora_session");
+  if (!token) return null;
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare(
+    "SELECT s.user_id, s.access_token, s.refresh_token, s.expires_at, u.username, u.global_name, u.avatar FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?"
+  ).bind(tokenHash).first<{
+    user_id: string; access_token: string; refresh_token: string | null;
+    expires_at: number; username: string; global_name: string | null; avatar: string | null;
+  }>();
+  if (!row || row.expires_at <= Math.floor(Date.now() / 1000)) {
+    if (row) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+    return null;
+  }
+  return { ...row, tokenHash };
+}
+
+async function handleOAuthCallback(request: Request, env: Env, url: URL): Promise<Response> {
+  const state = url.searchParams.get("state");
+  const expected = cookieValue(request, "vexora_oauth_state");
+  const clearState = "vexora_oauth_state=; " + COOKIE_BASE + "; Max-Age=0";
+  if (!state || !expected || state !== expected) {
+    return json({ error: "OAuth state validation failed. Please try signing in again." }, 400, { "Set-Cookie": clearState });
+  }
+  if (url.searchParams.has("error")) {
+    return Response.redirect(new URL("/?login=cancelled", url.origin).toString(), 302);
+  }
+
+  const code = url.searchParams.get("code");
+  if (!code || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_REDIRECT_URI) {
+    return json({ error: "Discord OAuth configuration or authorization code is missing." }, 503, { "Set-Cookie": clearState });
+  }
+
+  const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.DISCORD_CLIENT_ID,
+      client_secret: env.DISCORD_CLIENT_SECRET,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: env.DISCORD_REDIRECT_URI
+    })
+  });
+  if (!tokenResponse.ok) {
+    return json({ error: "Discord token exchange failed." }, 502, { "Set-Cookie": clearState });
+  }
+
+  const tokens = await tokenResponse.json() as {
+    access_token: string; refresh_token: string; expires_in: number; token_type: string;
+  };
+  const userResponse = await fetch("https://discord.com/api/users/@me", {
+    headers: { Authorization: `Bearer ${tokens.access_token}` }
+  });
+  if (!userResponse.ok) {
+    return json({ error: "Could not retrieve your Discord profile." }, 502, { "Set-Cookie": clearState });
+  }
+
+  const user = await userResponse.json() as DiscordUser;
+  await env.DB.prepare(
+    "INSERT INTO users (id, username, global_name, avatar) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET username=excluded.username, global_name=excluded.global_name, avatar=excluded.avatar, updated_at=CURRENT_TIMESTAMP"
+  ).bind(user.id, user.username, user.global_name ?? null, user.avatar ?? null).run();
+
+  const sessionToken = await createSession(env, user.id, tokens.access_token, tokens.refresh_token, tokens.expires_in);
+  const base = env.APP_BASE_URL || url.origin;
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: new URL("/dashboard", base).toString(),
+      "Set-Cookie": [
+        `vexora_session=${encodeURIComponent(sessionToken)}; ${COOKIE_BASE}; Max-Age=${SESSION_TTL_SECONDS}`,
+        clearState
+      ].join(", ")
+    }
   });
 }
 
@@ -18,74 +113,90 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders });
-    }
-
     if (url.pathname === "/api/health") {
-      return response({
-        ok: true,
-        name: "Vexora",
-        version: "0.1.0",
-        timestamp: new Date().toISOString()
-      });
+      return json({ ok: true, name: "Vexora", version: "0.2.0", timestamp: new Date().toISOString() });
     }
 
     if (url.pathname === "/discord/interactions" && request.method === "POST") {
-      if (!env.DISCORD_PUBLIC_KEY) {
-        return response({ error: "Discord public key is not configured." }, 503);
-      }
-
+      if (!env.DISCORD_PUBLIC_KEY) return json({ error: "Discord public key is not configured." }, 503);
       const rawBody = await request.text();
-      const valid = await verifyDiscordRequest(request, rawBody, env.DISCORD_PUBLIC_KEY);
-      if (!valid) return response({ error: "Invalid request signature." }, 401);
-
+      if (!await verifyDiscordRequest(request, rawBody, env.DISCORD_PUBLIC_KEY)) {
+        return json({ error: "Invalid request signature." }, 401);
+      }
       try {
-        const interaction = JSON.parse(rawBody);
-        return await handleDiscordInteraction(interaction, env);
+        return await handleDiscordInteraction(JSON.parse(rawBody), env);
       } catch {
-        return response({ error: "Invalid interaction payload." }, 400);
+        return json({ error: "Invalid interaction payload." }, 400);
       }
     }
 
-    if (url.pathname === "/auth/discord") {
+    if (url.pathname === "/auth/discord" && request.method === "GET") {
       if (!env.DISCORD_CLIENT_ID || !env.DISCORD_REDIRECT_URI) {
-        return response({ error: "Discord OAuth is not configured." }, 503);
+        return json({ error: "Discord OAuth is not configured." }, 503);
       }
       const state = crypto.randomUUID();
       const authorize = new URL("https://discord.com/oauth2/authorize");
-      authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
-      authorize.searchParams.set("response_type", "code");
-      authorize.searchParams.set("redirect_uri", env.DISCORD_REDIRECT_URI);
-      authorize.searchParams.set("scope", "identify guilds");
-      authorize.searchParams.set("state", state);
+      authorize.search = new URLSearchParams({
+        client_id: env.DISCORD_CLIENT_ID,
+        response_type: "code",
+        redirect_uri: env.DISCORD_REDIRECT_URI,
+        scope: "identify guilds",
+        state
+      }).toString();
       return new Response(null, {
         status: 302,
         headers: {
           Location: authorize.toString(),
-          "Set-Cookie": `vexora_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`
+          "Set-Cookie": `vexora_oauth_state=${encodeURIComponent(state)}; ${COOKIE_BASE}; Max-Age=600`
         }
       });
     }
 
-    if (url.pathname === "/auth/callback") {
-      const state = url.searchParams.get("state");
-      const cookie = request.headers.get("Cookie") ?? "";
-      const expected = cookie.match(/(?:^|;\s*)vexora_oauth_state=([^;]+)/)?.[1];
-      if (!state || !expected || state !== expected) {
-        return response({ error: "OAuth state validation failed." }, 400);
-      }
-      if (url.searchParams.has("error")) {
-        return response({ error: "Discord authorization was cancelled." }, 400);
-      }
-      // Token exchange and session creation are the next implementation step.
-      return response({ error: "OAuth callback received. Token exchange is not configured yet." }, 501);
+    if (url.pathname === "/auth/callback" && request.method === "GET") {
+      return handleOAuthCallback(request, env, url);
     }
 
-    if (url.pathname.startsWith("/api/")) {
-      return response({ error: "Not found" }, 404);
+    if (url.pathname === "/auth/logout" && request.method === "POST") {
+      const session = await currentSession(request, env);
+      if (session) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(session.tokenHash).run();
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "/", "Set-Cookie": `vexora_session=; ${COOKIE_BASE}; Max-Age=0` }
+      });
     }
 
+    if (url.pathname === "/api/me" && request.method === "GET") {
+      const session = await currentSession(request, env);
+      if (!session) return json({ error: "Unauthorized" }, 401);
+      return json({
+        id: session.user_id,
+        username: session.username,
+        global_name: session.global_name,
+        avatar: session.avatar
+      });
+    }
+
+    if (url.pathname === "/api/guilds" && request.method === "GET") {
+      const session = await currentSession(request, env);
+      if (!session) return json({ error: "Unauthorized" }, 401);
+      const response = await fetch("https://discord.com/api/users/@me/guilds", {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (!response.ok) return json({ error: "Discord guild lookup failed. Please sign in again." }, 502);
+      const guilds = await response.json() as DiscordGuild[];
+      const manageable = guilds.filter(guild => {
+        const permissions = BigInt(guild.permissions);
+        return guild.owner || (permissions & 0x20n) === 0x20n || (permissions & 0x8n) === 0x8n;
+      }).map(guild => ({
+        id: guild.id,
+        name: guild.name,
+        icon: guild.icon,
+        owner: guild.owner
+      }));
+      return json({ guilds: manageable });
+    }
+
+    if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     return env.ASSETS.fetch(request);
   }
 } satisfies ExportedHandler<Env>;
