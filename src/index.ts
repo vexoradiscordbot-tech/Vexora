@@ -229,7 +229,7 @@ export default {
       }
       await env.DB.prepare(
         "UPDATE guild_settings SET leveling_enabled=?, xp_min=?, xp_max=?, xp_cooldown_seconds=?, prefix=?, updated_at=CURRENT_TIMESTAMP WHERE guild_id=?"
-      ).bind(levelingEnabled ? 1 : 0, xpMin, xpMax, cooldown, prefix, guildId).run();
+      ).bind(levelingEnabled ? 1 : 0, xpMin as number, xpMax as number, cooldown as number, prefix, guildId).run();
       return json({ ok: true, settings: { levelingEnabled, xpMin, xpMax, xpCooldownSeconds: cooldown, prefix } });
     }
 
