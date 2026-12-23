@@ -18,7 +18,7 @@ export async function verifyDiscordRequest(
 ): Promise<boolean> {
   const signature = request.headers.get("X-Signature-Ed25519");
   const timestamp = request.headers.get("X-Signature-Timestamp");
-  if (!signature || !timestamp || !/^\\d{1,16}$/.test(timestamp)) return false;
+  if (!signature || !timestamp || !/^\d{1,16}$/.test(timestamp)) return false;
 
   // Reject stale or future-dated requests to reduce the risk of replayed interactions.
   const signedAt = Number(timestamp);
