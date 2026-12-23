@@ -398,7 +398,14 @@ export default {
       await env.DB.prepare(
         "UPDATE member_xp SET xp=?, level=?, last_xp_at=? WHERE guild_id=? AND user_id=?"
       ).bind(newXp,newLevel,now,guildId,userId).run();
-      return json({ awarded, xp: newXp, level: newLevel, levelUp: newLevel>oldLevel, previousLevel: oldLevel });
+      const rewardRows = newLevel > oldLevel
+        ? await env.DB.prepare("SELECT role_id FROM level_rewards WHERE guild_id = ? AND level <= ? ORDER BY level ASC")
+            .bind(guildId, newLevel).all<{ role_id: string }>()
+        : { results: [] as Array<{ role_id: string }> };
+      return json({
+        awarded, xp: newXp, level: newLevel, levelUp: newLevel > oldLevel,
+        previousLevel: oldLevel, rewardRoleIds: rewardRows.results.map(row => row.role_id)
+      });
     }
 
 
