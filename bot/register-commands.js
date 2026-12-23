@@ -9,7 +9,8 @@ if (!token || !appId) {
 
 const commands = [
   new SlashCommandBuilder().setName("ping").setDescription("Check whether Vexora is online."),
-  new SlashCommandBuilder().setName("rank").setDescription("View your XP and level in this server.")
+  new SlashCommandBuilder().setName("rank").setDescription("View your XP and level in this server."),
+  new SlashCommandBuilder().setName("leaderboard").setDescription("Show this server’s top 10 members by XP.")
 ].map(command => command.toJSON());
 
 const rest = new REST({ version: "10" }).setToken(token);
