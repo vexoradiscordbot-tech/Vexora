@@ -5,7 +5,7 @@
 <title>Server settings · Vexora</title>
 <style>
 :root{color-scheme:dark;--bg:#090b14;--panel:#111625;--line:#252d43;--muted:#9ba6bd;--text:#f5f7ff;--accent:#9a8cff;--cyan:#4bd8d0}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#28204c,transparent 42%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:900px;width:calc(100% - 36px);margin:auto}.top{height:76px;border-bottom:1px solid #ffffff15;display:flex;align-items:center;justify-content:space-between}.brand{font-size:20px;font-weight:850;letter-spacing:1px}.back{color:var(--muted);text-decoration:none}.main{padding:48px 0}.muted{color:var(--muted)}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-1.5px;margin:5px 0}.panel{margin-top:26px;padding:26px;border:1px solid var(--line);border-radius:18px;background:#111625d9}.field{display:flex;flex-direction:column;gap:7px;margin:20px 0}.field label{font-weight:700}.field small{color:var(--muted)}input{width:100%;max-width:340px;background:#090d18;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font:inherit}.toggle{display:flex;align-items:center;gap:12px}.toggle input{width:18px;height:18px;accent-color:var(--accent)}.row{display:flex;gap:16px;flex-wrap:wrap}.save{border:0;border-radius:11px;padding:13px 20px;background:linear-gradient(110deg,#8875ff,#48cfc9);color:#090b14;font-weight:800;font-size:15px;cursor:pointer}.state{margin-top:18px;color:var(--muted)}.error{color:#ff9eae}.success{color:#70e2bd}@media(max-width:600px){.panel{padding:19px}.main{padding-top:32px}}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#28204c,transparent 42%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:900px;width:calc(100% - 36px);margin:auto}.top{height:76px;border-bottom:1px solid #ffffff15;display:flex;align-items:center;justify-content:space-between}.brand{font-size:20px;font-weight:850;letter-spacing:1px}.back{color:var(--muted);text-decoration:none}.main{padding:48px 0}.muted{color:var(--muted)}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-1.5px;margin:5px 0}.panel{margin-top:26px;padding:26px;border:1px solid var(--line);border-radius:18px;background:#111625d9}.field{display:flex;flex-direction:column;gap:7px;margin:20px 0}.field label{font-weight:700}.field small{color:var(--muted)}input,select{width:100%;max-width:340px;background:#090d18;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font:inherit} .reward{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)} .remove{border:1px solid #613542;background:#28151d;color:#ffb3c1;border-radius:9px;padding:8px 11px;cursor:pointer}.toggle{display:flex;align-items:center;gap:12px}.toggle input{width:18px;height:18px;accent-color:var(--accent)}.row{display:flex;gap:16px;flex-wrap:wrap}.save{border:0;border-radius:11px;padding:13px 20px;background:linear-gradient(110deg,#8875ff,#48cfc9);color:#090b14;font-weight:800;font-size:15px;cursor:pointer}.state{margin-top:18px;color:var(--muted)}.error{color:#ff9eae}.success{color:#70e2bd}@media(max-width:600px){.panel{padding:19px}.main{padding-top:32px}}
 </style>
 </head>
 <body>
@@ -24,10 +24,51 @@
 </div>
 <button class="save" type="submit">Save settings</button><div id="state" class="state" role="status"></div>
 </form>
+<section class="panel" id="rewardPanel">
+  <h2>Level rewards</h2>
+  <p class="muted">Automatically give members a role when they reach a level. Vexora can only assign roles below its highest role.</p>
+  <div class="row">
+    <div class="field"><label for="rewardLevel">Required level</label><input id="rewardLevel" type="number" min="1" max="1000" value="5"></div>
+    <div class="field"><label for="rewardRole">Reward role</label><select id="rewardRole"><option value="">Loading roles…</option></select></div>
+  </div>
+  <button class="save" id="addReward" type="button">Add level reward</button>
+  <div id="rewardState" class="state" role="status"></div>
+  <div id="rewardList"></div>
+</section>
 </main>
 <script>
 const params=new URLSearchParams(location.search),guildId=params.get("id"),state=document.getElementById("state"),form=document.getElementById("settingsForm");
 function show(message,kind=""){state.className="state "+kind;state.textContent=message}
+const rewardState=document.getElementById("rewardState"),rewardList=document.getElementById("rewardList"),rewardRole=document.getElementById("rewardRole");
+function rewardMessage(message,kind=""){rewardState.className="state "+kind;rewardState.textContent=message}
+async function loadRewards(){
+ try{
+  const [rolesResponse,rewardsResponse]=await Promise.all([
+   fetch("/api/guilds/"+encodeURIComponent(guildId)+"/roles"),
+   fetch("/api/guilds/"+encodeURIComponent(guildId)+"/rewards")
+  ]);
+  const rolesData=await rolesResponse.json(),rewardsData=await rewardsResponse.json();
+  if(!rolesResponse.ok)throw new Error(rolesData.error||"Could not load assignable roles.");
+  if(!rewardsResponse.ok)throw new Error(rewardsData.error||"Could not load level rewards.");
+  rewardRole.replaceChildren();
+  for(const role of rolesData.roles){const option=document.createElement("option");option.value=role.id;option.textContent=role.name;rewardRole.append(option)}
+  if(!rolesData.roles.length){const option=document.createElement("option");option.value="";option.textContent="No assignable roles — check Vexora's role position";rewardRole.append(option)}
+  rewardList.replaceChildren();
+  const roleNames=new Map(rolesData.roles.map(role=>[role.id,role.name]));
+  for(const reward of rewardsData.rewards){
+   const item=document.createElement("div");item.className="reward";
+   const label=document.createElement("strong");label.textContent="Level "+reward.level+" — "+(roleNames.get(reward.role_id)||"Role unavailable");
+   const remove=document.createElement("button");remove.className="remove";remove.type="button";remove.textContent="Remove";
+   remove.addEventListener("click",async()=>{
+    const response=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/rewards/"+reward.id,{method:"DELETE"});
+    const data=await response.json();if(!response.ok){rewardMessage(data.error||"Could not remove reward.","error");return}
+    await loadRewards();
+   });
+   item.append(label,remove);rewardList.append(item);
+  }
+  rewardMessage(rewardsData.rewards.length?"Rewards loaded.":"No level rewards configured.");
+ }catch(e){rewardMessage(e.message,"error")}
+}
 if(!guildId||!/^\d{15,22}$/.test(guildId)){show("Invalid server link. Return to your server list.","error");form.hidden=true}
 async function load(){
  try{
@@ -40,6 +81,7 @@ async function load(){
   document.getElementById("cooldown").value=data.settings.xp_cooldown_seconds;
   document.getElementById("prefix").value=data.settings.prefix;
   show("Settings loaded.");
+  await loadRewards();
  }catch(e){show(e.message,"error");form.hidden=true}
 }
 form.addEventListener("submit",async e=>{
