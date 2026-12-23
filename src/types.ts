@@ -9,6 +9,7 @@ export interface Env {
   DISCORD_REDIRECT_URI?: string;
   APP_BASE_URL?: string;
   SESSION_SECRET?: string;
+  BOT_API_SECRET?: string;
 }
 
 export interface DiscordInteraction {
