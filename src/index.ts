@@ -284,12 +284,15 @@ export default {
       await env.DB.prepare(
         "UPDATE guild_settings SET leveling_enabled=?, xp_min=?, xp_max=?, xp_cooldown_seconds=?, prefix=?, updated_at=CURRENT_TIMESTAMP WHERE guild_id=?"
       ).bind(levelingEnabled ? 1 : 0, xpMin as number, xpMax as number, cooldown as number, prefix, guildId).run();
+      await env.DB.prepare(
+        "INSERT INTO audit_events (guild_id, actor_id, event_type, details) VALUES (?, ?, ?, ?)"
+      ).bind(guildId, session.user_id, "settings.updated", JSON.stringify({levelingEnabled, xpMin, xpMax, xpCooldownSeconds: cooldown, prefix})).run();
       return json({ ok: true, settings: { levelingEnabled, xpMin, xpMax, xpCooldownSeconds: cooldown, prefix } });
     }
 
     // Role rewards are restricted to server managers and roles the bot can safely assign.
     const rewardDeleteMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/rewards\/(\d+)$/);
-    const guildToolsMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/(roles|rewards)$/);
+    const guildToolsMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/(roles|rewards|audit)$/);
     if ((rewardDeleteMatch && request.method === "DELETE") || (guildToolsMatch && (request.method === "GET" || (request.method === "POST" && guildToolsMatch[2] === "rewards")))) {
       const session = await currentSession(request, env);
       if (!session) return json({ error: "Unauthorized" }, 401);
@@ -305,8 +308,17 @@ export default {
       }
 
       if (rewardDeleteMatch) {
+        const rewardId = Number(rewardDeleteMatch[2]);
+        const existing = await env.DB.prepare(
+          "SELECT level, role_id FROM level_rewards WHERE id = ? AND guild_id = ?"
+        ).bind(rewardId, guildId).first<{level:number;role_id:string}>();
         await env.DB.prepare("DELETE FROM level_rewards WHERE id = ? AND guild_id = ?")
-          .bind(Number(rewardDeleteMatch[2]), guildId).run();
+          .bind(rewardId, guildId).run();
+        if (existing) {
+          await env.DB.prepare(
+            "INSERT INTO audit_events (guild_id, actor_id, event_type, details) VALUES (?, ?, ?, ?)"
+          ).bind(guildId, session.user_id, "level_reward.deleted", JSON.stringify(existing)).run();
+        }
         return json({ ok: true });
       }
 
@@ -317,6 +329,13 @@ export default {
         ).bind(guildId).all<{id:number;level:number;role_id:string}>();
         return json({ rewards: rewards.results });
       }
+      if (resource === "audit" && request.method === "GET") {
+        const events = await env.DB.prepare(
+          "SELECT id, actor_id, event_type, details, created_at FROM audit_events WHERE guild_id = ? ORDER BY id DESC LIMIT 30"
+        ).bind(guildId).all<{id:number;actor_id:string|null;event_type:string;details:string|null;created_at:string}>();
+        return json({ events: events.results });
+      }
+
 
       if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_APPLICATION_ID) return json({ error: "Vexora bot configuration is incomplete." }, 503);
       const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
@@ -360,6 +379,9 @@ export default {
         const result = await env.DB.prepare(
           "INSERT INTO level_rewards (guild_id, level, role_id) VALUES (?, ?, ?) RETURNING id, level, role_id"
         ).bind(guildId, level as number, roleId).first<{id:number;level:number;role_id:string}>();
+        await env.DB.prepare(
+          "INSERT INTO audit_events (guild_id, actor_id, event_type, details) VALUES (?, ?, ?, ?)"
+        ).bind(guildId, session.user_id, "level_reward.created", JSON.stringify({level, roleId})).run();
         return json({ ok: true, reward: result }, 201);
       } catch {
         return json({ error: "That level reward already exists." }, 409);
