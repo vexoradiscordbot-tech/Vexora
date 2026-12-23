@@ -333,7 +333,8 @@ export default {
       if (!botMemberResponse.ok) return json({ error: "Could not verify Vexora's role hierarchy in this server." }, 409);
       const botMember = await botMemberResponse.json() as { roles:string[] };
       const botRoles = roles.filter(role => botMember.roles.includes(role.id));
-      const hasManageRoles = botRoles.some(role => (BigInt(role.permissions) & (1n << 28n)) === (1n << 28n));
+      const roleManagementPermissions = (1n << 28n) | (1n << 3n);
+      const hasManageRoles = botRoles.some(role => (BigInt(role.permissions) & roleManagementPermissions) !== 0n);
       if (!hasManageRoles) return json({ error: "Vexora needs the Manage Roles permission to configure level rewards." }, 403);
       const botHighestPosition = Math.max(0, ...botRoles.map(role => role.position));
       const assignableRoles = roles
