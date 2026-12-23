@@ -59,6 +59,7 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 - `GET /api/guilds` filtered to servers the user owns or can Manage Server / Administrator.
 - Server settings dashboard with server-side permission checks for every read and update.
 - Per-server leveling toggle, XP range, cooldown and command-prefix settings.
+- Configurable level rewards with bot-role hierarchy checks and automatic role assignment on level-up.
 - `POST /auth/logout` to revoke the stored session.
 - Discord Ed25519 interaction signature verification and PING handshake.
 - Discloud Gateway bot scaffold in `bot/` using discord.js v14.
@@ -72,7 +73,6 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 ## Still to build
 
 - Add tests and deploy the Discloud Gateway service.
-- Role rewards and automatic role assignment.
 - Role management, moderation/configuration tools and audit UI.
 - Slash-command registration and end-to-end tests.
 - Production security review and deployment verification.
