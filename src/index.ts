@@ -105,7 +105,13 @@ async function handleOAuthCallback(request: Request, env: Env, url: URL): Promis
     return json({ error: "OAuth state validation failed. Please try signing in again." }, 400, { "Set-Cookie": clearState });
   }
   if (url.searchParams.has("error")) {
-    return Response.redirect(new URL("/?login=cancelled", url.origin).toString(), 302);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: new URL("/?login=cancelled", url.origin).toString(),
+        "Set-Cookie": clearState
+      }
+    });
   }
 
   const code = url.searchParams.get("code");
