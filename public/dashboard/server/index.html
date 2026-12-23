@@ -105,12 +105,13 @@ async function load(){
   document.getElementById("prefix").value=data.settings.prefix;
   show("Settings loaded.");
   await loadRewards();
+  await loadAudit();
  }catch(e){show(e.message,"error");form.hidden=true}
 }
 form.addEventListener("submit",async e=>{
  e.preventDefault();show("Saving…");
  const payload={levelingEnabled:document.getElementById("enabled").checked,xpMin:Number(document.getElementById("xpMin").value),xpMax:Number(document.getElementById("xpMax").value),xpCooldownSeconds:Number(document.getElementById("cooldown").value),prefix:document.getElementById("prefix").value};
- try{const r=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(data.error||"Save failed.");show("Settings saved successfully.","success")}
+ try{const r=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(data.error||"Save failed.");show("Settings saved successfully.","success");await loadAudit()}
  catch(e){show(e.message,"error")}
 });
 document.getElementById("addReward").addEventListener("click",async()=>{
@@ -119,7 +120,7 @@ document.getElementById("addReward").addEventListener("click",async()=>{
  try{
   const response=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({level,roleId})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not add reward.");
-  rewardMessage("Level reward added.","success");await loadRewards();
+  rewardMessage("Level reward added.","success");await loadRewards();await loadAudit();
  }catch(e){rewardMessage(e.message,"error")}
 });
 if(guildId&&/^\d{15,22}$/.test(guildId))load();
