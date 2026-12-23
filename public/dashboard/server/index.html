@@ -90,6 +90,15 @@ form.addEventListener("submit",async e=>{
  try{const r=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(data.error||"Save failed.");show("Settings saved successfully.","success")}
  catch(e){show(e.message,"error")}
 });
+document.getElementById("addReward").addEventListener("click",async()=>{
+ const level=Number(document.getElementById("rewardLevel").value),roleId=rewardRole.value;
+ rewardMessage("Adding reward…");
+ try{
+  const response=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/rewards",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({level,roleId})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not add reward.");
+  rewardMessage("Level reward added.","success");await loadRewards();
+ }catch(e){rewardMessage(e.message,"error")}
+});
 if(guildId&&/^\d{15,22}$/.test(guildId))load();
 </script>
 </body></html>
