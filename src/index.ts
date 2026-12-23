@@ -199,7 +199,7 @@ export default {
       try { payload = await request.json() as typeof payload; }
       catch { return json({ error: "Invalid JSON" }, 400); }
       const { guildId, userId, username } = payload;
-      if (!guildId || !userId || !/^\\d{15,22}$/.test(guildId) || !/^\\d{15,22}$/.test(userId)) {
+      if (!guildId || !userId || !/^\d{15,22}$/.test(guildId) || !/^\d{15,22}$/.test(userId)) {
         return json({ error: "Valid guildId and userId are required" }, 400);
       }
       if (payload.isBot) return json({ awarded: 0, ignored: true });
@@ -240,7 +240,7 @@ export default {
       }
       const guildId = url.searchParams.get("guildId") || "";
       const userId = url.searchParams.get("userId") || "";
-      if (!/^\\d{15,22}$/.test(guildId) || !/^\\d{15,22}$/.test(userId)) {
+      if (!/^\d{15,22}$/.test(guildId) || !/^\d{15,22}$/.test(userId)) {
         return json({ error: "Valid guildId and userId are required" }, 400);
       }
       const row = await env.DB.prepare(
