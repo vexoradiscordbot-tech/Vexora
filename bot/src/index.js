@@ -44,6 +44,13 @@ client.on(Events.MessageCreate, async message => {
       })
     });
     if (result.levelUp) {
+      for (const roleId of result.rewardRoleIds || []) {
+        try {
+          await message.member?.roles.add(roleId, `Vexora level ${result.level} reward`);
+        } catch (error) {
+          console.error(`Could not assign level reward ${roleId}:`, error.message);
+        }
+      }
       await message.channel.send({
         content: `🎉 <@${message.author.id}> reached **Level ${result.level}**! Keep it going.`,
         allowedMentions: { users: [message.author.id] }
