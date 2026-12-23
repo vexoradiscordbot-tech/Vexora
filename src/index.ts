@@ -192,7 +192,7 @@ export default {
 
 
     // Server settings are only accessible to members who can manage that Discord server.
-    const settingsMatch = url.pathname.match(/^\\/api\\/guilds\\/(\\d{15,22})\\/settings$/);
+    const settingsMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/settings$/);
     if (settingsMatch && (request.method === "GET" || request.method === "PUT")) {
       const session = await currentSession(request, env);
       if (!session) return json({ error: "Unauthorized" }, 401);
