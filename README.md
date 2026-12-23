@@ -33,15 +33,15 @@ npx wrangler secret put DISCORD_BOT_TOKEN
 npx wrangler secret put BOT_API_SECRET
 ```
 
-Set `APP_BASE_URL` and `DISCORD_REDIRECT_URI` in `wrangler.toml` to the actual deployed domain. Register this exact OAuth2 redirect URL in the Discord Developer Portal:
+The production `APP_BASE_URL` and `DISCORD_REDIRECT_URI` are already set in `wrangler.toml`. Register this exact OAuth2 redirect URL in the Discord Developer Portal:
 
-`https://YOUR_DOMAIN/auth/callback`
+`https://vexora.vexoradiscordbot.workers.dev/auth/callback`
 
 Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 
 ## Discord Developer Portal
 
-- OAuth2 redirect URL: `https://YOUR_DOMAIN/auth/callback`
+- OAuth2 redirect URL: `https://vexora.vexoradiscordbot.workers.dev/auth/callback`
 - OAuth scopes used by dashboard login: `identify`, `guilds`
 - Keep the Interactions Endpoint URL unset while using the Discloud Gateway bot; slash commands are received through the bot's Gateway connection.
 - Add the bot to a test server with the permissions needed for features as they are implemented.
