@@ -24,10 +24,9 @@ Authenticate Wrangler with your Cloudflare account using `npx wrangler login`, t
 
 Create a D1 database named `vexora-db` and set its ID in `wrangler.toml`. Apply the production schema with `npm run db:remote`.
 
-`DISCORD_APPLICATION_ID` is a public application ID and is configured in `wrangler.toml`. Set Worker secrets (never commit these values). Use the same strong random `BOT_API_SECRET` in the Worker and Discloud bot environment:
+`DISCORD_APPLICATION_ID` and `DISCORD_CLIENT_ID` are public application IDs and are configured in `wrangler.toml`. Set Worker secrets (never commit these values). Use the same strong random `BOT_API_SECRET` in the Worker and Discloud bot environment:
 
 ```sh
-npx wrangler secret put DISCORD_CLIENT_ID
 npx wrangler secret put DISCORD_CLIENT_SECRET
 npx wrangler secret put DISCORD_PUBLIC_KEY
 npx wrangler secret put DISCORD_BOT_TOKEN
