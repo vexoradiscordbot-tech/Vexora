@@ -1,0 +1,18 @@
+{
+  "name": "vexora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "db:local": "wrangler d1 execute vexora-db --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute vexora-db --remote --file=./schema.sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261223.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.54.0"
+  }
+}
