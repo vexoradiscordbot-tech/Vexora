@@ -35,6 +35,11 @@
   <div id="rewardState" class="state" role="status"></div>
   <div id="rewardList"></div>
 </section>
+<section class="panel" id="auditPanel">
+  <h2>Recent activity</h2>
+  <p class="muted">Latest settings and level reward changes.</p>
+  <div id="auditList" class="state">Loading activity…</div>
+</section>
 </main>
 <script>
 const params=new URLSearchParams(location.search),guildId=params.get("id"),state=document.getElementById("state"),form=document.getElementById("settingsForm");
@@ -63,11 +68,29 @@ async function loadRewards(){
     const response=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/rewards/"+reward.id,{method:"DELETE"});
     const data=await response.json();if(!response.ok){rewardMessage(data.error||"Could not remove reward.","error");return}
     await loadRewards();
+  await loadAudit();
    });
    item.append(label,remove);rewardList.append(item);
   }
   rewardMessage(rewardsData.rewards.length?"Rewards loaded.":"No level rewards configured.");
  }catch(e){rewardMessage(e.message,"error")}
+}
+async function loadAudit(){
+ const auditList=document.getElementById("auditList");
+ try{
+  const response=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/audit");
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load activity.");
+  auditList.replaceChildren();
+  if(!data.events.length){auditList.textContent="No activity recorded yet.";return}
+  for(const event of data.events){
+   const item=document.createElement("div");item.className="reward";
+   const info=document.createElement("div");
+   const title=document.createElement("strong");title.textContent=event.event_type.replaceAll("_"," ");
+   const detail=document.createElement("small");detail.className="muted";detail.textContent=(event.created_at||"")+" · "+(event.actor_id||"System");
+   info.append(title,document.createElement("br"),detail);
+   item.append(info);auditList.append(item);
+  }
+ }catch(e){auditList.className="state error";auditList.textContent=e.message}
 }
 if(!guildId||!/^\d{15,22}$/.test(guildId)){show("Invalid server link. Return to your server list.","error");form.hidden=true}
 async function load(){
