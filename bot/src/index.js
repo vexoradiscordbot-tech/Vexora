@@ -68,6 +68,10 @@ client.on(Events.InteractionCreate, async interaction => {
     return;
   }
   if (interaction.commandName === "leaderboard") {
+    if (!interaction.guildId) {
+      await interaction.reply("The leaderboard is only available inside a server.");
+      return;
+    }
     await interaction.deferReply();
     try {
       const result = await api("/api/bot/leaderboard?guildId=" + interaction.guildId);
