@@ -24,13 +24,14 @@ Authenticate Wrangler with your Cloudflare account using `npx wrangler login`, t
 
 Create a D1 database named `vexora-db` and set its ID in `wrangler.toml`. Apply the production schema with `npm run db:remote`.
 
-Set Worker secrets (never commit these values):
+Set Worker secrets (never commit these values). Use the same strong random `BOT_API_SECRET` in the Worker and Discloud bot environment:
 
 ```sh
 npx wrangler secret put DISCORD_CLIENT_ID
 npx wrangler secret put DISCORD_CLIENT_SECRET
 npx wrangler secret put DISCORD_PUBLIC_KEY
 npx wrangler secret put DISCORD_BOT_TOKEN
+npx wrangler secret put BOT_API_SECRET
 ```
 
 Set `APP_BASE_URL` and `DISCORD_REDIRECT_URI` in `wrangler.toml` to the actual deployed domain. Register this exact OAuth2 redirect URL in the Discord Developer Portal:
@@ -57,6 +58,10 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 - `GET /api/guilds` filtered to servers the user owns or can Manage Server / Administrator.
 - `POST /auth/logout` to revoke the stored session.
 - Discord Ed25519 interaction signature verification and PING handshake.
+- Discloud Gateway bot scaffold in `bot/` using discord.js v14.
+- Message-based XP awards through an authenticated Worker API, with per-server cooldown and level-up announcements.
+- `/ping` and `/rank` bot commands plus a command-registration script.
+- Authenticated bot rank lookup API.
 - Initial `/ping` and `/rank` interactions.
 - D1 tables for users, sessions, server settings, XP, rewards and audit events.
 - GitHub Actions type-check workflow.
@@ -65,10 +70,22 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 
 - Refresh-token rotation and session renewal.
 - Select a server and load its settings.
-- Bot Gateway/message event processing and XP awarding (Discloud service).
+- Add tests and deploy the Discloud Gateway service.
 - Level-up announcements and role rewards.
 - Role management, moderation/configuration tools and audit UI.
 - Slash-command registration and end-to-end tests.
 - Production security review and deployment verification.
 
 The dashboard currently lists manageable servers; server configuration pages are not implemented yet. Do not expose any bot token or OAuth client secret in frontend code.
+
+
+## Discloud bot setup
+
+The deployable bot source is in `bot/`. Upload the contents of that folder to Discloud (including `package.json`, `discloud.config`, and `src/`). Configure these environment variables in Discloud:
+
+- `DISCORD_BOT_TOKEN`
+- `DISCORD_APPLICATION_ID`
+- `VEXORA_API_URL` — your deployed Worker URL, without a trailing slash
+- `BOT_API_SECRET` — exactly the same secret configured on the Worker
+
+Enable the **Message Content Intent** in the Discord Developer Portal for XP tracking. Register slash commands from the bot folder with `npm run register` after setting `DISCORD_BOT_TOKEN` and `DISCORD_APPLICATION_ID`. The Worker must be deployed and the D1 schema applied before starting the bot.
