@@ -10,7 +10,7 @@ run_worker_first = ["/api/*", "/auth/*", "/discord/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "vexora-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "968a2591-0dff-47bb-a52f-287c66479caa"
 
 [vars]
 APP_BASE_URL = "https://vexora.example.com"
