@@ -26,3 +26,18 @@ export interface DiscordInteraction {
   member?: { user?: { id: string; username: string } };
   user?: { id: string; username: string };
 }
+
+export interface DiscordUser {
+  id: string;
+  username: string;
+  global_name?: string | null;
+  avatar?: string | null;
+}
+
+export interface DiscordGuild {
+  id: string;
+  name: string;
+  icon: string | null;
+  owner: boolean;
+  permissions: string;
+}
