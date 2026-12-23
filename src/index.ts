@@ -97,16 +97,10 @@ async function handleOAuthCallback(request: Request, env: Env, url: URL): Promis
 
   const sessionToken = await createSession(env, user.id, tokens.access_token, tokens.refresh_token, tokens.expires_in);
   const base = env.APP_BASE_URL || url.origin;
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: new URL("/dashboard", base).toString(),
-      "Set-Cookie": [
-        `vexora_session=${encodeURIComponent(sessionToken)}; ${COOKIE_BASE}; Max-Age=${SESSION_TTL_SECONDS}`,
-        clearState
-      ].join(", ")
-    }
-  });
+  const headers = new Headers({ Location: new URL("/dashboard/", base).toString() });
+  headers.append("Set-Cookie", `vexora_session=${encodeURIComponent(sessionToken)}; ${COOKIE_BASE}; Max-Age=${SESSION_TTL_SECONDS}`);
+  headers.append("Set-Cookie", clearState);
+  return new Response(null, { status: 302, headers });
 }
 
 export default {
