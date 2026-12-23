@@ -312,13 +312,13 @@ export default {
         return json({ rewards: rewards.results });
       }
 
-      if (!env.DISCORD_BOT_TOKEN) return json({ error: "Vexora bot token is not configured." }, 503);
+      if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_APPLICATION_ID) return json({ error: "Vexora bot configuration is incomplete." }, 503);
       const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
         headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }
       });
       if (!rolesResponse.ok) return json({ error: "Vexora must be in this server to manage role rewards." }, 409);
       const roles = await rolesResponse.json() as Array<{
-        id:string; name:string; position:number; managed:boolean;
+        id:string; name:string; position:number; managed:boolean; permissions:string;
       }>;
       const botMemberResponse = await fetch(
         `https://discord.com/api/v10/guilds/${guildId}/members/${env.DISCORD_APPLICATION_ID}`,
@@ -326,7 +326,10 @@ export default {
       );
       if (!botMemberResponse.ok) return json({ error: "Could not verify Vexora's role hierarchy in this server." }, 409);
       const botMember = await botMemberResponse.json() as { roles:string[] };
-      const botHighestPosition = Math.max(0, ...roles.filter(role => botMember.roles.includes(role.id)).map(role => role.position));
+      const botRoles = roles.filter(role => botMember.roles.includes(role.id));
+      const hasManageRoles = botRoles.some(role => (BigInt(role.permissions) & (1n << 28n)) === (1n << 28n));
+      if (!hasManageRoles) return json({ error: "Vexora needs the Manage Roles permission to configure level rewards." }, 403);
+      const botHighestPosition = Math.max(0, ...botRoles.map(role => role.position));
       const assignableRoles = roles
         .filter(role => role.id !== guildId && !role.managed && role.position < botHighestPosition)
         .map(role => ({ id: role.id, name: role.name, position: role.position }));
