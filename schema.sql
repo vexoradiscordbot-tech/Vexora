@@ -9,6 +9,16 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT,
+  expires_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS guild_settings (
   guild_id TEXT PRIMARY KEY,
   guild_name TEXT,
@@ -50,7 +60,6 @@ CREATE TABLE IF NOT EXISTS audit_events (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_member_xp_leaderboard
-  ON member_xp (guild_id, xp DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_events_guild_created
-  ON audit_events (guild_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_member_xp_leaderboard ON member_xp (guild_id, xp DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_events_guild_created ON audit_events (guild_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
