@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b14"><title>Vexora Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#090b14;--panel:#111625;--line:#252d43;--muted:#9ba6bd;--text:#f5f7ff;--accent:#9a8cff;--cyan:#4bd8d0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#28204c,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}.wrap{max-width:1100px;width:calc(100% - 36px);margin:auto}.top{height:76px;border-bottom:1px solid #ffffff15;display:flex;align-items:center;justify-content:space-between}.brand{font-size:20px;font-weight:850;letter-spacing:1px}.pill{border:1px solid var(--line);background:#ffffff08;color:var(--muted);border-radius:99px;padding:8px 12px}.main{padding:54px 0}.muted{color:var(--muted)}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.8px;margin:0 0 8px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:28px}.guild{background:#111625d9;border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;align-items:center;gap:14px;min-height:105px}.guild img,.placeholder{width:52px;height:52px;border-radius:16px;object-fit:cover;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#090b14;font-weight:900;font-size:22px}.guild strong{display:block}.guild small{color:var(--muted)}.state{padding:26px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);margin-top:26px}.logout{background:transparent;color:var(--muted);border:1px solid var(--line);padding:9px 13px;border-radius:10px;cursor:pointer}.error{color:#ff9eae}@media(max-width:600px){.main{padding-top:36px}}
+</style>
+</head>
+<body><header class="wrap top"><a class="brand" href="/">VEXORA</a><div style="display:flex;gap:12px;align-items:center"><span id="who" class="pill">Loading account…</span><button class="logout" id="logout">Log out</button></div></header>
+<main class="wrap main"><div class="muted">CONTROL CENTER</div><h1>Your servers</h1><p class="muted">Choose a server where you have Manage Server or Administrator permissions.</p><div id="state" class="state">Loading your Discord servers…</div><section id="guilds" class="grid"></section></main>
+<script>
+const state=document.getElementById("state"),grid=document.getElementById("guilds");
+async function load(){
+ try{
+  const me=await fetch("/api/me");if(!me.ok){location.href="/auth/discord";return}
+  const user=await me.json();document.getElementById("who").textContent=user.global_name||user.username;
+  const res=await fetch("/api/guilds");if(!res.ok)throw new Error("Couldn't load your servers. Please sign in again.");
+  const data=await res.json();state.hidden=data.guilds.length>0;
+  if(!data.guilds.length){state.textContent="No manageable servers found. Make sure you have Manage Server or Administrator permissions."}
+  for(const g of data.guilds){
+   const card=document.createElement("article");card.className="guild";
+   if(g.icon){const img=document.createElement("img");img.src="https://cdn.discordapp.com/icons/"+encodeURIComponent(g.id)+"/"+encodeURIComponent(g.icon)+".png?size=128";img.alt="";card.append(img)}
+   else{const mark=document.createElement("div");mark.className="placeholder";mark.textContent=g.name.slice(0,1).toUpperCase();card.append(mark)}
+   const info=document.createElement("div"),name=document.createElement("strong"),tag=document.createElement("small");name.textContent=g.name;tag.textContent=g.owner?"Server owner":"Manage Server access";info.append(name,tag);card.append(info);grid.append(card);
+  }
+ }catch(e){state.className="state error";state.textContent=e.message||"Something went wrong."}
+}
+document.getElementById("logout").addEventListener("click",()=>fetch("/auth/logout",{method:"POST"}).then(()=>location.href="/"));
+load();
+</script></body></html>
