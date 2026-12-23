@@ -284,7 +284,7 @@ export default {
     // Role rewards are restricted to server managers and roles the bot can safely assign.
     const rewardDeleteMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/rewards\/(\d+)$/);
     const guildToolsMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/(roles|rewards)$/);
-    if (rewardDeleteMatch || (guildToolsMatch && (request.method === "GET" || request.method === "POST"))) {
+    if ((rewardDeleteMatch && request.method === "DELETE") || (guildToolsMatch && (request.method === "GET" || request.method === "POST"))) {
       const session = await currentSession(request, env);
       if (!session) return json({ error: "Unauthorized" }, 401);
       const guildId = rewardDeleteMatch?.[1] ?? guildToolsMatch?.[1] ?? "";
