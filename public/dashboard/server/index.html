@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b14">
+<title>Server settings · Vexora</title>
+<style>
+:root{color-scheme:dark;--bg:#090b14;--panel:#111625;--line:#252d43;--muted:#9ba6bd;--text:#f5f7ff;--accent:#9a8cff;--cyan:#4bd8d0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#28204c,transparent 42%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:900px;width:calc(100% - 36px);margin:auto}.top{height:76px;border-bottom:1px solid #ffffff15;display:flex;align-items:center;justify-content:space-between}.brand{font-size:20px;font-weight:850;letter-spacing:1px}.back{color:var(--muted);text-decoration:none}.main{padding:48px 0}.muted{color:var(--muted)}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-1.5px;margin:5px 0}.panel{margin-top:26px;padding:26px;border:1px solid var(--line);border-radius:18px;background:#111625d9}.field{display:flex;flex-direction:column;gap:7px;margin:20px 0}.field label{font-weight:700}.field small{color:var(--muted)}input{width:100%;max-width:340px;background:#090d18;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font:inherit}.toggle{display:flex;align-items:center;gap:12px}.toggle input{width:18px;height:18px;accent-color:var(--accent)}.row{display:flex;gap:16px;flex-wrap:wrap}.save{border:0;border-radius:11px;padding:13px 20px;background:linear-gradient(110deg,#8875ff,#48cfc9);color:#090b14;font-weight:800;font-size:15px;cursor:pointer}.state{margin-top:18px;color:var(--muted)}.error{color:#ff9eae}.success{color:#70e2bd}@media(max-width:600px){.panel{padding:19px}.main{padding-top:32px}}
+</style>
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="/">VEXORA</a><a class="back" href="/dashboard/">← All servers</a></header>
+<main class="wrap main">
+<div class="muted">SERVER CONTROL CENTER</div><h1 id="serverName">Loading server…</h1><p class="muted">Configure Vexora's XP and leveling behaviour for this server.</p>
+<form class="panel" id="settingsForm">
+<label class="toggle"><input id="enabled" type="checkbox"><span><strong>Enable leveling</strong><br><small class="muted">Award XP when members chat.</small></span></label>
+<div class="row">
+<div class="field"><label for="xpMin">Minimum XP per message</label><input id="xpMin" type="number" min="0" max="100" required></div>
+<div class="field"><label for="xpMax">Maximum XP per message</label><input id="xpMax" type="number" min="0" max="200" required></div>
+</div>
+<div class="row">
+<div class="field"><label for="cooldown">XP cooldown (seconds)</label><input id="cooldown" type="number" min="5" max="3600" required><small>Prevents XP farming. 60 seconds is the default.</small></div>
+<div class="field"><label for="prefix">Command prefix</label><input id="prefix" type="text" maxlength="5" required><small>Reserved for prefix-based commands.</small></div>
+</div>
+<button class="save" type="submit">Save settings</button><div id="state" class="state" role="status"></div>
+</form>
+</main>
+<script>
+const params=new URLSearchParams(location.search),guildId=params.get("id"),state=document.getElementById("state"),form=document.getElementById("settingsForm");
+function show(message,kind=""){state.className="state "+kind;state.textContent=message}
+if(!guildId||!/^\d{15,22}$/.test(guildId)){show("Invalid server link. Return to your server list.","error");form.hidden=true}
+async function load(){
+ try{
+  const r=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/settings");
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Could not load settings.");
+  document.getElementById("serverName").textContent=data.guild.name;
+  document.getElementById("enabled").checked=!!data.settings.leveling_enabled;
+  document.getElementById("xpMin").value=data.settings.xp_min;
+  document.getElementById("xpMax").value=data.settings.xp_max;
+  document.getElementById("cooldown").value=data.settings.xp_cooldown_seconds;
+  document.getElementById("prefix").value=data.settings.prefix;
+  show("Settings loaded.");
+ }catch(e){show(e.message,"error");form.hidden=true}
+}
+form.addEventListener("submit",async e=>{
+ e.preventDefault();show("Saving…");
+ const payload={levelingEnabled:document.getElementById("enabled").checked,xpMin:Number(document.getElementById("xpMin").value),xpMax:Number(document.getElementById("xpMax").value),xpCooldownSeconds:Number(document.getElementById("cooldown").value),prefix:document.getElementById("prefix").value};
+ try{const r=await fetch("/api/guilds/"+encodeURIComponent(guildId)+"/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw new Error(data.error||"Save failed.");show("Settings saved successfully.","success")}
+ catch(e){show(e.message,"error")}
+});
+if(guildId&&/^\d{15,22}$/.test(guildId))load();
+</script>
+</body></html>
