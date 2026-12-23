@@ -15,3 +15,4 @@ database_id = "968a2591-0dff-47bb-a52f-287c66479caa"
 [vars]
 APP_BASE_URL = "https://vexora.vexoradiscordbot.workers.dev"
 DISCORD_REDIRECT_URI = "https://vexora.vexoradiscordbot.workers.dev/auth/callback"
+DISCORD_APPLICATION_ID = "1585261715845554443"
