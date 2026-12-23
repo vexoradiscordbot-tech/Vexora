@@ -1,56 +1,74 @@
 # Vexora
 
-Vexora is a Discord community platform with a web dashboard and Worker-based API.
+Vexora is a Discord community bot and web dashboard built on Cloudflare Workers and D1.
 
 ## Stack
 
-- TypeScript
-- Cloudflare Workers
-- Cloudflare D1 (SQLite)
+- TypeScript + Cloudflare Workers (API and Discord interactions)
+- Cloudflare D1 (SQLite persistence)
 - Static responsive dashboard
-- Discord Interactions endpoint and OAuth entry route
+- Discord OAuth2 for dashboard login
 
 ## Local setup
 
 1. Install Node.js 20+.
-2. Install dependencies: `npm install`.
-3. Create a D1 database: `npx wrangler d1 create vexora-db`.
-4. Copy the returned database ID into `wrangler.toml`.
-5. Apply the schema locally: `npm run db:local`.
+2. Clone this repository and run `npm install`.
+3. Create the database: `npx wrangler d1 create vexora-db`.
+4. Put the returned database ID in `wrangler.toml` (replace `REPLACE_WITH_D1_DATABASE_ID`).
+5. Apply the schema: `npm run db:local`.
 6. Start the Worker: `npm run dev`.
 
-## Required Worker secrets
+## Cloudflare setup
 
-Set these with `npx wrangler secret put SECRET_NAME`:
+Authenticate Wrangler with your Cloudflare account using `npx wrangler login`, then verify with `npx wrangler whoami`.
 
-- `DISCORD_PUBLIC_KEY` — Discord application public key.
-- `DISCORD_CLIENT_ID` — Discord application client ID.
-- `DISCORD_CLIENT_SECRET` — Discord OAuth client secret.
-- `SESSION_SECRET` — long random secret for signed sessions (session implementation is pending).
-- `DISCORD_BOT_TOKEN` — bot token for future Discord REST operations.
+Create a D1 database named `vexora-db` and set its ID in `wrangler.toml`. Apply the production schema with `npm run db:remote`.
 
-Configure `DISCORD_REDIRECT_URI` and `APP_BASE_URL` in `wrangler.toml` to match the deployed domain. Set the Discord Developer Portal interaction endpoint to `https://YOUR_DOMAIN/discord/interactions`.
-
-## Current foundation
-
-- Responsive Vexora landing page.
-- Worker API health endpoint at `/api/health`.
-- Ed25519 signature verification for Discord interactions.
-- Discord PING handshake and initial `/ping` and `/rank` interaction handlers.
-- Initial D1 schema for users, server settings, member XP, rewards and audit events.
-- Discord OAuth authorization redirect with state-cookie validation.
-
-## Not implemented yet
-
-OAuth code exchange, persistent login sessions, guild permission filtering, dashboard server selection, bot event processing/XP awarding, role reward execution, command registration, and production deployment configuration still need implementation and testing. Do not treat the current OAuth callback as a completed login flow.
-
-## Deploy
-
-After configuring the D1 database and secrets:
+Set Worker secrets (never commit these values):
 
 ```sh
-npm run db:remote
-npm run deploy
+npx wrangler secret put DISCORD_CLIENT_ID
+npx wrangler secret put DISCORD_CLIENT_SECRET
+npx wrangler secret put DISCORD_PUBLIC_KEY
+npx wrangler secret put DISCORD_BOT_TOKEN
 ```
 
-Before public launch, configure a real domain, restrict CORS to that domain, implement OAuth/session handling, and test Discord interactions end to end.
+Set `APP_BASE_URL` and `DISCORD_REDIRECT_URI` in `wrangler.toml` to the actual deployed domain. Register this exact OAuth2 redirect URL in the Discord Developer Portal:
+
+`https://YOUR_DOMAIN/auth/callback`
+
+Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
+
+## Discord Developer Portal
+
+- OAuth2 redirect URL: `https://YOUR_DOMAIN/auth/callback`
+- OAuth scopes used by dashboard login: `identify`, `guilds`
+- Interactions endpoint: `https://YOUR_DOMAIN/discord/interactions`
+- Add the bot to a test server with the permissions needed for features as they are implemented.
+
+## Implemented
+
+- Responsive Vexora landing page.
+- Authenticated dashboard route at `/dashboard/`.
+- Discord OAuth authorization-code exchange.
+- OAuth state validation with secure HttpOnly cookie.
+- Persistent server-side sessions stored in D1; only a SHA-256 session-token hash is stored as the session key.
+- `GET /api/me` for the signed-in Discord profile.
+- `GET /api/guilds` filtered to servers the user owns or can Manage Server / Administrator.
+- `POST /auth/logout` to revoke the stored session.
+- Discord Ed25519 interaction signature verification and PING handshake.
+- Initial `/ping` and `/rank` interactions.
+- D1 tables for users, sessions, server settings, XP, rewards and audit events.
+- GitHub Actions type-check workflow.
+
+## Still to build
+
+- Refresh-token rotation and session renewal.
+- Select a server and load its settings.
+- Bot Gateway/message event processing and XP awarding (Discloud service).
+- Level-up announcements and role rewards.
+- Role management, moderation/configuration tools and audit UI.
+- Slash-command registration and end-to-end tests.
+- Production security review and deployment verification.
+
+The dashboard currently lists manageable servers; server configuration pages are not implemented yet. Do not expose any bot token or OAuth client secret in frontend code.
