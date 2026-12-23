@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="Vexora — powerful Discord server tools, progression and automation.">
+  <title>Vexora — Your server, evolved</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090b14;--panel:#111625;--line:#252d43;--muted:#9ba6bd;--text:#f5f7ff;--accent:#8b7cff;--cyan:#4bd8d0}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 5%,#27204e 0,transparent 42%),radial-gradient(ellipse at 90% 80%,#123b47 0,transparent 35%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}.nav{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:800;letter-spacing:.3px}.mark{width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#090b14;font-weight:950}.nav small{color:var(--muted)}.hero{padding:100px 0 76px;max-width:760px}.eyebrow{color:#b6adff;font-size:12px;font-weight:800;letter-spacing:2.4px;text-transform:uppercase}.hero h1{font-size:clamp(46px,8vw,82px);line-height:1.02;letter-spacing:-4px;margin:18px 0 22px}.hero h1 span{background:linear-gradient(90deg,#b4a8ff,#5de3dc);-webkit-background-clip:text;background-clip:text;color:transparent}.hero p{color:var(--muted);font-size:18px;max-width:590px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}.btn{padding:13px 20px;border-radius:12px;font-weight:750;border:1px solid var(--line);background:#ffffff08}.primary{background:linear-gradient(110deg,#8875ff,#48cfc9);color:#090b14;border:0}.section{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-bottom:90px}.tile{padding:23px;border:1px solid var(--line);border-radius:18px;background:#111625bb;backdrop-filter:blur(14px)}.tile b{display:block;margin-bottom:7px}.tile p{margin:0;color:var(--muted);font-size:14px}.status{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin-top:32px}.dot{width:8px;height:8px;background:var(--cyan);border-radius:50%;box-shadow:0 0 14px var(--cyan)}footer{border-top:1px solid #ffffff12;padding:24px 0;color:#77829b;font-size:13px}@media(max-width:700px){.hero{padding:76px 0 58px}.hero h1{letter-spacing:-2.5px}.section{grid-template-columns:1fr}.nav small{display:none}}
+  </style>
+</head>
+<body>
+  <header class="wrap nav"><a class="brand" href="/"><span class="mark">V</span> VEXORA</a><small>Discord, evolved.</small></header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">One platform. More control.</div>
+      <h1>Your server.<br><span>Your next era.</span></h1>
+      <p>Level up your community with progression, rewards, role tools and smarter server management — all in one clean dashboard.</p>
+      <div class="actions"><a class="btn primary" href="/auth/discord">Continue with Discord</a><a class="btn" href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">Developer portal</a></div>
+      <div class="status"><span class="dot"></span><span id="status">Checking Vexora services…</span></div>
+    </section>
+    <section class="section">
+      <article class="tile"><b>Progression</b><p>XP, levels, leaderboards and milestone rewards for active members.</p></article>
+      <article class="tile"><b>Server controls</b><p>Manage roles, onboarding, settings and activity from one place.</p></article>
+      <article class="tile"><b>Automation</b><p>Build useful messages, custom commands and repeatable workflows.</p></article>
+    </section>
+  </main>
+  <footer><div class="wrap">© <span id="year"></span> Vexora. Built for communities.</div></footer>
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+    fetch("/api/health").then(r=>r.json()).then(d=>{document.getElementById("status").textContent=d.ok?"Vexora API is online":"API unavailable"}).catch(()=>{document.getElementById("status").textContent="API status unavailable"});
+  </script>
+</body>
+</html>
