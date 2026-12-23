@@ -281,6 +281,81 @@ export default {
       return json({ ok: true, settings: { levelingEnabled, xpMin, xpMax, xpCooldownSeconds: cooldown, prefix } });
     }
 
+    // Role rewards are restricted to server managers and roles the bot can safely assign.
+    const rewardDeleteMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/rewards\/(\d+)$/);
+    const guildToolsMatch = url.pathname.match(/^\/api\/guilds\/(\d{15,22})\/(roles|rewards)$/);
+    if (rewardDeleteMatch || (guildToolsMatch && (request.method === "GET" || request.method === "POST"))) {
+      const session = await currentSession(request, env);
+      if (!session) return json({ error: "Unauthorized" }, 401);
+      const guildId = rewardDeleteMatch?.[1] ?? guildToolsMatch?.[1] ?? "";
+      const guildResponse = await fetch("https://discord.com/api/users/@me/guilds", {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (!guildResponse.ok) return json({ error: "Could not verify your Discord server permissions." }, 502);
+      const userGuilds = await guildResponse.json() as DiscordGuild[];
+      const guild = userGuilds.find(item => item.id === guildId);
+      if (!guild || (!guild.owner && (BigInt(guild.permissions) & 0x20n) !== 0x20n && (BigInt(guild.permissions) & 0x8n) !== 0x8n)) {
+        return json({ error: "You don't have permission to manage this server." }, 403);
+      }
+
+      if (rewardDeleteMatch) {
+        await env.DB.prepare("DELETE FROM level_rewards WHERE id = ? AND guild_id = ?")
+          .bind(Number(rewardDeleteMatch[2]), guildId).run();
+        return json({ ok: true });
+      }
+
+      const resource = guildToolsMatch?.[2];
+      if (resource === "rewards" && request.method === "GET") {
+        const rewards = await env.DB.prepare(
+          "SELECT id, level, role_id FROM level_rewards WHERE guild_id = ? ORDER BY level ASC, id ASC"
+        ).bind(guildId).all<{id:number;level:number;role_id:string}>();
+        return json({ rewards: rewards.results });
+      }
+
+      if (!env.DISCORD_BOT_TOKEN) return json({ error: "Vexora bot token is not configured." }, 503);
+      const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
+        headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }
+      });
+      if (!rolesResponse.ok) return json({ error: "Vexora must be in this server to manage role rewards." }, 409);
+      const roles = await rolesResponse.json() as Array<{
+        id:string; name:string; position:number; managed:boolean;
+      }>;
+      const botMemberResponse = await fetch(
+        `https://discord.com/api/v10/guilds/${guildId}/members/${env.DISCORD_APPLICATION_ID}`,
+        { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } }
+      );
+      if (!botMemberResponse.ok) return json({ error: "Could not verify Vexora's role hierarchy in this server." }, 409);
+      const botMember = await botMemberResponse.json() as { roles:string[] };
+      const botHighestPosition = Math.max(0, ...roles.filter(role => botMember.roles.includes(role.id)).map(role => role.position));
+      const assignableRoles = roles
+        .filter(role => role.id !== guildId && !role.managed && role.position < botHighestPosition)
+        .map(role => ({ id: role.id, name: role.name, position: role.position }));
+      if (resource === "roles" && request.method === "GET") {
+        return json({ roles: assignableRoles });
+      }
+
+      let body: { level?: unknown; roleId?: unknown };
+      try { body = await request.json() as typeof body; }
+      catch { return json({ error: "Invalid JSON body." }, 400); }
+      const level = body.level;
+      const roleId = body.roleId;
+      if (!Number.isInteger(level) || (level as number) < 1 || (level as number) > 1000 ||
+          typeof roleId !== "string" || !/^\d{15,22}$/.test(roleId)) {
+        return json({ error: "Choose a level from 1 to 1000 and a valid server role." }, 400);
+      }
+      if (!assignableRoles.some(role => role.id === roleId)) {
+        return json({ error: "That role cannot be assigned by Vexora. Check the bot's role position and permissions." }, 400);
+      }
+      try {
+        const result = await env.DB.prepare(
+          "INSERT INTO level_rewards (guild_id, level, role_id) VALUES (?, ?, ?) RETURNING id, level, role_id"
+        ).bind(guildId, level as number, roleId).first<{id:number;level:number;role_id:string}>();
+        return json({ ok: true, reward: result }, 201);
+      } catch {
+        return json({ error: "That level reward already exists." }, 409);
+      }
+    }
+
     if (url.pathname === "/api/bot/message" && request.method === "POST") {
       if (!env.BOT_API_SECRET || request.headers.get("Authorization") !== `Bearer ${env.BOT_API_SECRET}`) {
         return json({ error: "Unauthorized" }, 401);
