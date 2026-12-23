@@ -64,8 +64,8 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 - Discord Ed25519 interaction signature verification and PING handshake.
 - Discloud Gateway bot scaffold in `bot/` using discord.js v14.
 - Message-based XP awards through an authenticated Worker API, with per-server cooldown and level-up announcements.
-- `/ping` and `/rank` bot commands plus a command-registration script.
-- Authenticated bot rank lookup API.
+- `/ping`, `/rank` and `/leaderboard` bot commands plus a command-registration script.
+- Authenticated bot rank and top-10 leaderboard APIs.
 - Initial `/ping` and `/rank` interactions.
 - D1 tables for users, sessions, server settings, XP, rewards and audit events.
 - GitHub Actions type-check workflow.
