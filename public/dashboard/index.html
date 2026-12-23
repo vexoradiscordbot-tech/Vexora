@@ -20,7 +20,7 @@ async function load(){
   const data=await res.json();state.hidden=data.guilds.length>0;
   if(!data.guilds.length){state.textContent="No manageable servers found. Make sure you have Manage Server or Administrator permissions."}
   for(const g of data.guilds){
-   const card=document.createElement("article");card.className="guild";
+   const card=document.createElement("article");card.className="guild";card.style.cursor="pointer";card.tabIndex=0;card.setAttribute("role","link");card.addEventListener("click",()=>location.href="/dashboard/server/?id="+encodeURIComponent(g.id));card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();location.href="/dashboard/server/?id="+encodeURIComponent(g.id)}});
    if(g.icon){const img=document.createElement("img");img.src="https://cdn.discordapp.com/icons/"+encodeURIComponent(g.id)+"/"+encodeURIComponent(g.icon)+".png?size=128";img.alt="";card.append(img)}
    else{const mark=document.createElement("div");mark.className="placeholder";mark.textContent=g.name.slice(0,1).toUpperCase();card.append(mark)}
    const info=document.createElement("div"),name=document.createElement("strong"),tag=document.createElement("small");name.textContent=g.name;tag.textContent=g.owner?"Server owner":"Manage Server access";info.append(name,tag);card.append(info);grid.append(card);
