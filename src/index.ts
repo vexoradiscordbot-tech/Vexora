@@ -42,8 +42,56 @@ async function currentSession(request: Request, env: Env) {
     user_id: string; access_token: string; refresh_token: string | null;
     expires_at: number; username: string; global_name: string | null; avatar: string | null;
   }>();
-  if (!row || row.expires_at <= Math.floor(Date.now() / 1000)) {
-    if (row) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+  if (!row) return null;
+
+  const now = Math.floor(Date.now() / 1000);
+  // Refresh Discord access tokens shortly before expiry, keeping the dashboard session alive.
+  if (row.expires_at <= now + 300) {
+    if (!row.refresh_token || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+      if (row.expires_at <= now) {
+        await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+        return null;
+      }
+      return { ...row, tokenHash };
+    }
+
+    try {
+      const response = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: env.DISCORD_CLIENT_ID,
+          client_secret: env.DISCORD_CLIENT_SECRET,
+          grant_type: "refresh_token",
+          refresh_token: row.refresh_token
+        })
+      });
+
+      if (response.ok) {
+        const tokens = await response.json() as {
+          access_token: string; refresh_token?: string; expires_in: number;
+        };
+        const expiresAt = now + Math.min(tokens.expires_in, SESSION_TTL_SECONDS);
+        await env.DB.prepare(
+          "UPDATE sessions SET access_token = ?, refresh_token = ?, expires_at = ? WHERE token_hash = ?"
+        ).bind(tokens.access_token, tokens.refresh_token ?? row.refresh_token, expiresAt, tokenHash).run();
+        row.access_token = tokens.access_token;
+        row.refresh_token = tokens.refresh_token ?? row.refresh_token;
+        row.expires_at = expiresAt;
+      } else if (row.expires_at <= now) {
+        await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+        return null;
+      }
+    } catch {
+      if (row.expires_at <= now) {
+        await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+        return null;
+      }
+    }
+  }
+
+  if (row.expires_at <= now) {
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
     return null;
   }
   return { ...row, tokenHash };
