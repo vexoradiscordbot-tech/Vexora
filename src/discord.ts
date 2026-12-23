@@ -1,10 +1,10 @@
 import type { DiscordInteraction, Env } from "./types";
 
-function hexToBytes(hex: string): Uint8Array {
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   if (!/^[0-9a-f]+$/i.test(hex) || hex.length % 2 !== 0) {
     throw new Error("Invalid hex input");
   }
-  const bytes = new Uint8Array(hex.length / 2);
+  const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2));
   for (let i = 0; i < bytes.length; i++) {
     bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
