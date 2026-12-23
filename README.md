@@ -44,7 +44,7 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 
 - OAuth2 redirect URL: `https://YOUR_DOMAIN/auth/callback`
 - OAuth scopes used by dashboard login: `identify`, `guilds`
-- Interactions endpoint: `https://YOUR_DOMAIN/discord/interactions`
+- Keep the Interactions Endpoint URL unset while using the Discloud Gateway bot; slash commands are received through the bot's Gateway connection.
 - Add the bot to a test server with the permissions needed for features as they are implemented.
 
 ## Implemented
