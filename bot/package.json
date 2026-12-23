@@ -1,0 +1,14 @@
+{
+  "name": "vexora-discord-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vexora Discord Gateway bot for Discloud",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "register": "node register-commands.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.25.1"
+  }
+}
