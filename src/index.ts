@@ -233,6 +233,26 @@ export default {
       return json({ awarded, xp: newXp, level: newLevel, levelUp: newLevel>oldLevel, previousLevel: oldLevel });
     }
 
+
+    if (url.pathname === "/api/bot/rank" && request.method === "GET") {
+      if (!env.BOT_API_SECRET || request.headers.get("Authorization") !== `Bearer ${env.BOT_API_SECRET}`) {
+        return json({ error: "Unauthorized" }, 401);
+      }
+      const guildId = url.searchParams.get("guildId") || "";
+      const userId = url.searchParams.get("userId") || "";
+      if (!/^\\d{15,22}$/.test(guildId) || !/^\\d{15,22}$/.test(userId)) {
+        return json({ error: "Valid guildId and userId are required" }, 400);
+      }
+      const row = await env.DB.prepare(
+        "SELECT xp, level, message_count FROM member_xp WHERE guild_id=? AND user_id=?"
+      ).bind(guildId,userId).first<{xp:number;level:number;message_count:number}>();
+      return json({
+        xp: row?.xp ?? 0,
+        level: row?.level ?? 0,
+        messageCount: row?.message_count ?? 0
+      });
+    }
+
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     return env.ASSETS.fetch(request);
   }
