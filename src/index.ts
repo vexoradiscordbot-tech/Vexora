@@ -415,6 +415,18 @@ export default {
     }
 
 
+    if (url.pathname === "/api/bot/leaderboard" && request.method === "GET") {
+      if (!env.BOT_API_SECRET || request.headers.get("Authorization") !== "Bearer " + env.BOT_API_SECRET) {
+        return json({ error: "Unauthorized" }, 401);
+      }
+      const guildId = url.searchParams.get("guildId") || "";
+      if (!/^\\d{15,22}$/.test(guildId)) return json({ error: "A valid guildId is required" }, 400);
+      const rows = await env.DB.prepare(
+        "SELECT user_id, xp, level, message_count FROM member_xp WHERE guild_id = ? ORDER BY xp DESC, level DESC LIMIT 10"
+      ).bind(guildId).all<{user_id:string;xp:number;level:number;message_count:number}>();
+      return json({ leaderboard: rows.results });
+    }
+
     if (url.pathname === "/api/bot/rank" && request.method === "GET") {
       if (!env.BOT_API_SECRET || request.headers.get("Authorization") !== `Bearer ${env.BOT_API_SECRET}`) {
         return json({ error: "Unauthorized" }, 401);
