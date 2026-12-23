@@ -67,6 +67,27 @@ client.on(Events.InteractionCreate, async interaction => {
     await interaction.reply("Pong! Vexora is online.");
     return;
   }
+  if (interaction.commandName === "leaderboard") {
+    await interaction.deferReply();
+    try {
+      const result = await api("/api/bot/leaderboard?guildId=" + interaction.guildId);
+      if (!result.leaderboard.length) {
+        await interaction.editReply("No XP rankings yet. Start chatting to appear on the leaderboard!");
+        return;
+      }
+      const lines = result.leaderboard.map((entry, index) =>
+        "**" + (index + 1) + ".** <@" + entry.user_id + "> — Level " + entry.level + " · " + entry.xp + " XP"
+      );
+      await interaction.editReply({
+        content: "🏆 **Vexora Leaderboard**\n" + lines.join("\n"),
+        allowedMentions: { parse: [] }
+      });
+    } catch (error) {
+      await interaction.editReply("Couldn't load the leaderboard right now. Please try again.");
+      console.error("Leaderboard command failed:", error.message);
+    }
+    return;
+  }
   if (interaction.commandName === "rank") {
     await interaction.deferReply();
     try {
