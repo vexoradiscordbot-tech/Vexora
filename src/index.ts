@@ -191,6 +191,48 @@ export default {
     }
 
 
+    // Server settings are only accessible to members who can manage that Discord server.
+    const settingsMatch = url.pathname.match(/^\\/api\\/guilds\\/(\\d{15,22})\\/settings$/);
+    if (settingsMatch && (request.method === "GET" || request.method === "PUT")) {
+      const session = await currentSession(request, env);
+      if (!session) return json({ error: "Unauthorized" }, 401);
+      const guildId = settingsMatch[1];
+      const guildResponse = await fetch("https://discord.com/api/users/@me/guilds", {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (!guildResponse.ok) return json({ error: "Could not verify your Discord server permissions. Please sign in again." }, 502);
+      const userGuilds = await guildResponse.json() as DiscordGuild[];
+      const guild = userGuilds.find(item => item.id === guildId);
+      if (!guild || (!guild.owner && (BigInt(guild.permissions) & 0x20n) !== 0x20n && (BigInt(guild.permissions) & 0x8n) !== 0x8n)) {
+        return json({ error: "You don't have permission to manage this server." }, 403);
+      }
+      await env.DB.prepare("INSERT INTO guild_settings (guild_id, guild_name) VALUES (?, ?) ON CONFLICT(guild_id) DO UPDATE SET guild_name=excluded.guild_name").bind(guildId, guild.name).run();
+      if (request.method === "GET") {
+        const settings = await env.DB.prepare(
+          "SELECT leveling_enabled, xp_min, xp_max, xp_cooldown_seconds, prefix FROM guild_settings WHERE guild_id = ?"
+        ).bind(guildId).first<{leveling_enabled:number;xp_min:number;xp_max:number;xp_cooldown_seconds:number;prefix:string}>();
+        return json({ guild: { id: guild.id, name: guild.name, icon: guild.icon }, settings });
+      }
+      let body: { levelingEnabled?: unknown; xpMin?: unknown; xpMax?: unknown; xpCooldownSeconds?: unknown; prefix?: unknown };
+      try { body = await request.json() as typeof body; } catch { return json({ error: "Invalid JSON body." }, 400); }
+      const levelingEnabled = body.levelingEnabled;
+      const xpMin = body.xpMin;
+      const xpMax = body.xpMax;
+      const cooldown = body.xpCooldownSeconds;
+      const prefix = body.prefix;
+      if (typeof levelingEnabled !== "boolean" ||
+          !Number.isInteger(xpMin) || (xpMin as number) < 0 || (xpMin as number) > 100 ||
+          !Number.isInteger(xpMax) || (xpMax as number) < (xpMin as number) || (xpMax as number) > 200 ||
+          !Number.isInteger(cooldown) || (cooldown as number) < 5 || (cooldown as number) > 3600 ||
+          typeof prefix !== "string" || prefix.length < 1 || prefix.length > 5) {
+        return json({ error: "Invalid settings. XP min: 0–100, XP max: min–200, cooldown: 5–3600 seconds, prefix: 1–5 characters." }, 400);
+      }
+      await env.DB.prepare(
+        "UPDATE guild_settings SET leveling_enabled=?, xp_min=?, xp_max=?, xp_cooldown_seconds=?, prefix=?, updated_at=CURRENT_TIMESTAMP WHERE guild_id=?"
+      ).bind(levelingEnabled ? 1 : 0, xpMin, xpMax, cooldown, prefix, guildId).run();
+      return json({ ok: true, settings: { levelingEnabled, xpMin, xpMax, xpCooldownSeconds: cooldown, prefix } });
+    }
+
     if (url.pathname === "/api/bot/message" && request.method === "POST") {
       if (!env.BOT_API_SECRET || request.headers.get("Authorization") !== `Bearer ${env.BOT_API_SECRET}`) {
         return json({ error: "Unauthorized" }, 401);
