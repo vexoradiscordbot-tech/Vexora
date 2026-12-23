@@ -72,12 +72,12 @@ Deploy with `npm run deploy`. The Worker health endpoint is `/api/health`.
 
 - Refresh-token rotation and session renewal.
 - Add tests and deploy the Discloud Gateway service.
-- Level-up announcements and role rewards.
+- Role rewards and automatic role assignment.
 - Role management, moderation/configuration tools and audit UI.
 - Slash-command registration and end-to-end tests.
 - Production security review and deployment verification.
 
-The dashboard currently lists manageable servers; server configuration pages are not implemented yet. Do not expose any bot token or OAuth client secret in frontend code.
+Server configuration pages are available from the dashboard. Do not expose any bot token or OAuth client secret in frontend code.
 
 
 ## Discloud bot setup
